@@ -2053,25 +2053,18 @@ Rows are source pages and columns are destinations. Both scripts use a damping f
 **Manual solution**
 
 ```matlab
-A = [0 1 1 0; 0 0 1 0; 1 1 0 0; 0 1 1 0];
-
+A = [0 0 1 0;
+    1 0 1 1;
+    1 1 0 1;
+    0 0 0 0];
 n = size(A,1);
-d = 0.85;
-P = A./sum(A,2);
-
-scores = ones(n,1)/n;
-for step = 1:1000
-    updated = d*P.'*scores + (1-d)/n*ones(n,1);
-    if sum(abs(updated-scores)) < 1e-12
-        scores = updated;
-        break
-    end
-    scores = updated;
-end
-
-[sortedScores,order] = sort(scores,'descend');
-disp(A)
-disp(table(order,sortedScores,'VariableNames',{'Page','PageRank'}))
+M= A./ sum(A,1);
+G= 0.85*M+((1-0.85)/n)*ones(n,n);
+[V,D]= eig(G);
+[~,idx]= min(abs(diag(D)-1));
+r=V(:,idx);
+r=r/sum(r);
+disp(r);
 ```
 
 **Built-in solution**
@@ -2097,57 +2090,31 @@ Both scripts use `eig` for the eigendecomposition, as requested by the sheet. Th
 **Manual solution**
 
 ```matlab
-edges = [1 2; 1 3; 1 6; 1 7; 2 4; 2 5; 3 5; 4 5; 5 7; 5 9;
-         6 7; 6 8; 7 8; 7 9; 7 10; 8 9; 8 10; 9 10];
-n = 10;
+A = [0 1 1 0 0 1 1 0 0 0;
+    1 0 0 1 1 0 0 0 0 0;
+    1 0 0 0 1 0 0 0 0 0;
+    0 1 0 0 1 0 0 0 0 0;
+    0 1 1 1 0 0 1 0 1 0;
+    1 0 0 0 0 0 1 1 0 0;
+    1 0 0 0 1 1 0 1 1 1;
+    0 0 0 0 0 1 1 0 1 1;
+    0 0 0 0 1 0 1 1 0 1;
+    0 0 0 0 0 0 1 1 1 0];
 
-A = zeros(n);
-for k = 1:size(edges,1)
-    i = edges(k,1);
-    j = edges(k,2);
-    A(i,j) = 1;
-    A(j,i) = 1;
-end
-D = zeros(n);
-for i = 1:n
-    D(i,i) = sum(A(i,:));
-end
-L = D - A;
+D= diag(sum(A,2));
+L=D-A;
+[V , E]= eig(L);
+[eigenval, idx]=sort(diag(E),'ascend');
+fiedlerVector = V(:,idx(2));
+C1= find(fiedlerVector>=0);
+C2= find(fiedlerVector<0);
+figure;
+G=graph(A);
+p=plot(G);
+highlight(p,C1,'NodeColor','magenta');
+highlight(p,C2,'NodeColor','blue');
 
-[V,E] = eig(full(L));
-[eigenvalues,idx] = sort(diag(E),'ascend');
-V = V(:,idx);
-fiedler = V(:,2);
-cluster1 = find(fiedler >= 0);
-cluster2 = find(fiedler < 0);
-disp(A)
-disp(D)
-disp(L)
-disp(eigenvalues)
-disp(V)
-disp(fiedler)
-disp(cluster1.')
-disp(cluster2.')
-
-x = [1 0 2 0 2 5 4 6 4 6];
-y = [2 1 1 0 0 2 1 1 0 0];
-
-figure
-hold on
-for k = 1:size(edges,1)
-    nodes = edges(k,:);
-    plot(x(nodes),y(nodes),'Color',[0.55 0.55 0.55])
-end
-scatter(x(cluster1),y(cluster1),90,'b','filled')
-scatter(x(cluster2),y(cluster2),90,'r','filled')
-for i = 1:n
-    text(x(i),y(i)+0.16,num2str(i),'HorizontalAlignment','center')
-end
-axis equal
-xlim([-0.5 6.5])
-ylim([-0.4 2.5])
-axis off
-title('Spectral clustering by Fiedler vector sign')
+title('Spectral Clustering');
 ```
 
 **Built-in solution**
